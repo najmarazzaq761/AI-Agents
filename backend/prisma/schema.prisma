@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  phone     String?  @unique
+  name      String
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  bookings  Booking[]
+}
+
+model Provider {
+  id             String   @id @default(uuid())
+  name           String
+  age            Int
+  email          String   @unique
+  phone          String   @unique
+  city           String
+  area           String
+  category       String
+  experience     Int
+  skills         String[]
+  hourlyRate     Float
+  availability   String
+  profileImage   String?
+  bio            String?
+  rating         Float    @default(5.0)
+  lat            Float?
+  lng            Float?
+  status         String   @default("OFFLINE")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  bookings       Booking[]
+}
+
+model Booking {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  providerId   String
+  provider     Provider @relation(fields: [providerId], references: [id])
+  serviceType  String
+  location     String
+  scheduledAt  DateTime
+  status       String   @default("PENDING") // PENDING, CONFIRMED, COMPLETED, CANCELLED
+  distance     Float?
+  reasoning    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  agentLogs    AgentLog[]
+}
+
+model AgentLog {
+  id         String   @id @default(uuid())
+  bookingId  String
+  booking    Booking  @relation(fields: [bookingId], references: [id])
+  agentName  String
+  task       String
+  reasoning  String
+  toolsUsed  String[]
+  output     String
+  createdAt  DateTime @default(now())
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  userId     String?
+  providerId String?
+  message    String
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
