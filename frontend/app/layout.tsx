@@ -1,22 +1,24 @@
+import type { Metadata } from "next";
 import "./globals.css";
-import { Inter } from "next/font/google";
+import Navbar from "../components/Navbar";
+import BottomTabBar from "../components/BottomTabBar";
 
-const inter = Inter({ subsets: ["latin"] });
-
-export const metadata = {
+export const metadata: Metadata = {
   title: "Agentic Service Booking AI",
-  description: "Powered by Antigravity Agentic Orchestration",
+  description: "Book local services using AI. Powered by Antigravity Orchestration.",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${inter.className} bg-slate-900 text-slate-100 min-h-screen`}>
-        {children}
+      <body className="antialiased bg-slate-950 text-white min-h-screen">
+        <div className="page-wrapper">
+          <Navbar />
+          <div className="pb-16 md:pb-0">
+            {children}
+          </div>
+          <BottomTabBar />
+        </div>
       </body>
     </html>
   );
