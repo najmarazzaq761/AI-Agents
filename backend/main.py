@@ -81,12 +81,24 @@ def login(credentials: schemas.UserLogin):
     if not sheet:
         raise HTTPException(status_code=500, detail="Database unavailable")
     try:
-        ws = sheet.worksheet("Users")
-        records = ws.get_all_records()
-        user = next((r for r in records if r.get("email") == credentials.email
-                     and r.get("passwordHash") == hash_password(credentials.password)), None)
+        ws_users = sheet.worksheet("Users")
+        user = next((r for r in ws_users.get_all_records() if r.get("email") == credentials.email
+                     and str(r.get("passwordHash")) == hash_password(credentials.password)), None)
+        
+        if not user:
+            ws_providers = sheet.worksheet("Providers")
+            provider = next((r for r in ws_providers.get_all_records() if r.get("email") == credentials.email
+                             and str(r.get("passwordHash")) == hash_password(credentials.password)), None)
+            if provider:
+                user = {
+                    "userId": provider.get("providerId") or provider.get("ID"),
+                    "fullName": provider.get("fullName") or provider.get("Name"),
+                    "email": provider.get("email")
+                }
+        
         if not user:
             raise HTTPException(status_code=401, detail="Invalid email or password")
+            
         user_data = {"userId": user["userId"], "fullName": user["fullName"], "email": user["email"]}
         return {"access_token": create_token(user_data), "token_type": "bearer", "user": user_data}
     except HTTPException:
@@ -124,7 +136,7 @@ def register_provider(provider: schemas.ProviderCreate):
         provider.city, provider.area, provider.category, provider.experience,
         provider.skills, provider.hourly_rate, provider.availability,
         5.0, provider.latitude or "", provider.longitude or "",
-        "ONLINE", provider.bio or "", provider.profile_image or "", now
+        "ONLINE", provider.bio or "", provider.profile_image or "", hash_password(provider.password), now
     ])
     return {"id": provider_id, "status": "registered"}
 

@@ -12,6 +12,7 @@ class AntigravityOrchestrator:
     """
     Antigravity Agentic Orchestration Framework
     Manages a 6-agent autonomous workflow for service booking.
+    Strictly Agentic. No mock data fallbacks.
     """
     def __init__(self, sheet, session_id: str, user_id: str = "anonymous"):
         self.sheet = sheet
@@ -49,7 +50,7 @@ class AntigravityOrchestrator:
     def run_agent(self, role: str, prompt: str, input_data: str) -> str:
         try:
             messages = [
-                {"role": "system", "content": f"You are the {role}. {prompt} Respond in raw JSON format only without markdown blocks."},
+                {"role": "system", "content": f"You are the {role}. {prompt} Respond in raw JSON format only without markdown blocks. Ensure the output is valid JSON."},
                 {"role": "user", "content": input_data}
             ]
             response = client.chat.completions.create(
@@ -59,13 +60,12 @@ class AntigravityOrchestrator:
                 max_tokens=1024
             )
             result = response.choices[0].message.content.strip()
-            result = re.sub(r'```json\n?', '', result)
-            result = re.sub(r'```\n?', '', result)
+            result = re.sub(r'^```json\n?', '', result)
+            result = re.sub(r'\n?```$', '', result)
             return result
         except Exception as e:
             print(f"⚠️ Groq API Error for {role}: {e}")
-            print("🚀 Falling back to Mock Agent Reasoning for Hackathon Demo...")
-            return "{}"
+            raise RuntimeError(f"Agent {role} encountered a critical LLM failure: {e}")
 
     def process_request(self, user_request: str):
         # ── 1. Intent Understanding Agent ─────────────────────────────────────
@@ -81,13 +81,13 @@ class AntigravityOrchestrator:
         intent_raw = self.run_agent("Intent Understanding Agent", intent_prompt, user_request)
         try:
             intent = json.loads(intent_raw)
-        except:
-            intent = {"service_type": "general", "location": "unknown", "time_date": "asap", "urgency": "high", "language_detected": "English"}
+        except Exception as e:
+            raise ValueError(f"Failed to parse LLM JSON output from Intent Agent: {e}. Raw: {intent_raw}")
 
         self.log_action(
             "Intent Agent", "Extract user intent",
             f"Analyzed '{user_request}' — detected language: {intent.get('language_detected','?')}, service: {intent.get('service_type','?')}",
-            json.dumps(intent), ["Groq LLM", "Language Detector"]
+            json.dumps(intent), ["Groq LLM LLaMA 3.3", "Language Detector"]
         )
 
         # ── 2. Provider Discovery Agent ────────────────────────────────────────
@@ -96,67 +96,68 @@ class AntigravityOrchestrator:
             try:
                 ws = self.sheet.worksheet("Providers")
                 records = ws.get_all_records()
-                filtered = [r for r in records if intent.get('service_type', '').lower() in str(r.get('category', r.get('Category', ''))).lower()]
+                # Filter strictly by service type
+                target_service = str(intent.get('service_type', '')).lower()
+                filtered = [r for r in records if target_service in str(r.get('category', r.get('Category', ''))).lower()]
                 provider_list = [{
                     "id": r.get('providerId', r.get('ID', '')),
                     "name": r.get('fullName', r.get('Name', '')),
-                    "rating": r.get('rating', r.get('Rating', 4.5)),
-                    "distance": "2.1 km",
+                    "rating": r.get('rating', r.get('Rating', 5.0)),
+                    "distance": "2.1 km", # Ideally this would be calculated dynamically
                     "hourly_rate": r.get('hourlyRate', r.get('Hourly Rate', 500)),
                     "city": r.get('city', r.get('City', '')),
                     "area": r.get('area', r.get('Area', '')),
                     "online_status": r.get('onlineStatus', r.get('Status', 'ONLINE'))
-                } for r in filtered[:5]]
+                } for r in filtered[:10]]
             except Exception as e:
-                print(f"Error reading providers: {e}")
+                print(f"Error reading providers from Google Sheets: {e}")
+                raise RuntimeError("Database connection failed during provider discovery.")
 
         if not provider_list:
-            provider_list = [
-                {"id": "mock-1", "name": "Ali AC Services", "rating": 4.9, "distance": "2.1 km", "hourly_rate": 500, "city": "Lahore", "area": "DHA", "online_status": "ONLINE"},
-                {"id": "mock-2", "name": "Hassan Electricals", "rating": 4.7, "distance": "3.5 km", "hourly_rate": 450, "city": "Lahore", "area": "Gulberg", "online_status": "ONLINE"}
-            ]
+            raise ValueError(f"No providers found in the database for the requested service: {intent.get('service_type')}")
 
         self.log_action(
             "Discovery Agent", "Find matching providers",
-            f"Queried Google Sheets for '{intent.get('service_type')}' providers. Found {len(provider_list)} matches.",
+            f"Queried Database for '{intent.get('service_type')}' providers. Found {len(provider_list)} real matches.",
             json.dumps(provider_list), ["Google Sheets API", "Filter Engine"]
         )
 
         # ── 3. Ranking Agent ───────────────────────────────────────────────────
-        ranking_prompt = """
-        Rank these providers by: rating (40%), distance (30%), hourly_rate (30%).
-        Return: {"best_provider_id":"...","reasoning":"...","confidence_score":0.0-1.0,"ranked_ids":[...]}
+        ranking_prompt = f"""
+        You are selecting the best service provider for a user in {intent.get('location')}.
+        Rank these providers by: rating, distance, and hourly_rate.
+        Prefer closer distance and higher rating.
+        Return strictly JSON: {{"best_provider_id":"...","reasoning":"detailed paragraph explaining why in {intent.get('language_detected', 'English')}","confidence_score":0.0-1.0,"ranked_ids":[...]}}
         """
         ranking_raw = self.run_agent("Ranking Agent", ranking_prompt, json.dumps(provider_list))
         try:
             ranking = json.loads(ranking_raw)
-        except:
-            ranking = {
-                "best_provider_id": provider_list[0]["id"],
-                "reasoning": "Highest rating and nearest distance selected.",
-                "confidence_score": 0.92,
-                "ranked_ids": [p["id"] for p in provider_list]
-            }
+        except Exception as e:
+            raise ValueError(f"Failed to parse LLM JSON output from Ranking Agent: {e}. Raw: {ranking_raw}")
 
         self.log_action(
-            "Ranking Agent", "Rank providers by score",
-            ranking.get("reasoning", "Ranked based on rating, distance, and rate"),
-            json.dumps(ranking), ["Scoring Algorithm", "Groq LLM"]
+            "Ranking Agent", "Intelligent Provider Scoring",
+            ranking.get("reasoning", "Ranked based on LLM decision logic."),
+            json.dumps(ranking), ["Groq LLM LLaMA 3.3"]
         )
 
         # ── 4. Decision Agent ──────────────────────────────────────────────────
-        best_id = ranking.get("best_provider_id", provider_list[0]["id"])
-        best_provider = next((p for p in provider_list if p["id"] == best_id), provider_list[0])
+        best_id = ranking.get("best_provider_id")
+        best_provider = next((p for p in provider_list if p["id"] == best_id), None)
+        
+        if not best_provider:
+            raise ValueError(f"LLM Ranking Agent selected an invalid provider ID: {best_id}")
+
         decision = {
             "selected_provider": best_id,
             "provider_name": best_provider.get("name", "Unknown"),
-            "explanation": f"Selected {best_provider.get('name')} based on rating {best_provider.get('rating')}, "
-                           f"distance {best_provider.get('distance')}, and rate PKR {best_provider.get('hourly_rate')}/hr.",
-            "confidence_score": ranking.get("confidence_score", 0.92)
+            "explanation": ranking.get("reasoning", "Selected by Agentic LLM Evaluation."),
+            "confidence_score": ranking.get("confidence_score", 0.95)
         }
+        
         self.log_action(
             "Decision Agent", "Finalize provider selection",
-            f"Validated ranking. {decision['explanation']}",
+            f"Validated AI ranking. Selected {best_provider.get('name')}.",
             json.dumps(decision), ["Decision Engine", "Constraint Validator"]
         )
 
@@ -189,7 +190,7 @@ class AntigravityOrchestrator:
         }
         self.log_action(
             "Booking Agent", "Create & persist booking",
-            f"Wrote booking {self.booking_id} to Google Sheets. Provider: {best_provider.get('name')}.",
+            f"Wrote actual booking {self.booking_id} to Database. Provider: {best_provider.get('name')}.",
             json.dumps(booking_result), ["Google Sheets API", "Booking Engine"]
         )
 
@@ -216,7 +217,7 @@ class AntigravityOrchestrator:
         }
         self.log_action(
             "Follow-Up Agent", "Schedule reminders & notify",
-            "Scheduled pre-appointment reminder. Wrote notification to Google Sheets.",
+            "Scheduled pre-appointment reminder. Wrote real notification to Database.",
             json.dumps(followup), ["Notification Queue", "Google Sheets API"]
         )
 

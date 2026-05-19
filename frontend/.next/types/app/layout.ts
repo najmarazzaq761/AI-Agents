@@ -1,4 +1,4 @@
-// File: E:\AI Service Agent\frontend\app\layout.tsx
+// File: C:\Users\Asad\AI-Service-Agent\frontend\app\layout.tsx
 import * as entry from '../../../app/layout.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

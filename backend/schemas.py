@@ -35,6 +35,7 @@ class Token(BaseModel):
 class ProviderCreate(BaseModel):
     name: str
     age: int
+    password: str
     email: str
     phone: str
     city: str

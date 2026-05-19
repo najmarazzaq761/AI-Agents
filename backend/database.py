@@ -83,7 +83,7 @@ def init_sheets(sheet):
         ws.append_row([
             "providerId", "fullName", "age", "email", "phone", "city", "area",
             "category", "experienceYears", "skills", "hourlyRate", "availability",
-            "rating", "latitude", "longitude", "onlineStatus", "bio", "profileImage", "createdAt"
+            "rating", "latitude", "longitude", "onlineStatus", "bio", "profileImage", "passwordHash", "createdAt"
         ])
 
     # Sheet 3 — BOOKINGS

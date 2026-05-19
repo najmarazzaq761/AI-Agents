@@ -1,39 +1,53 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useAppStore } from "../store/useAppStore";
 
 export default function Navbar() {
   const { user, logout } = useAppStore();
-  const router = useRouter();
   const pathname = usePathname();
 
-  const isAuth = !!user;
+  // Hide the global navbar on the dashboard (it has its own top bar)
+  if (pathname === "/dashboard") return null;
 
-  // STRICT MOBILE APP FEEL: If logged in, NEVER show the top web-style navbar.
-  // The user will only use the BottomTabBar for navigation.
-  if (isAuth) return null;
+  // On the landing page, we can make it transparent/absolute so it blends nicely.
+  // On other pages, we give it a solid blur background.
+  const isLanding = pathname === "/";
 
   return (
-    <nav className="sticky top-0 z-50 bg-slate-900/80 backdrop-blur-xl border-b border-slate-800">
-      <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-        <Link href={isAuth ? "/dashboard" : "/"} className="flex items-center gap-2.5 font-bold text-lg">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-black">AG</div>
-          <span className="gradient-text">AgentBook</span>
+    <nav className={`w-full z-50 ${isLanding ? 'absolute top-0 left-0 right-0 bg-transparent' : 'sticky top-0 bg-[#05050A]/80 backdrop-blur-xl border-b border-white/10'}`}>
+      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-xs shadow-lg shadow-indigo-500/20">AG</div>
+          <span className="text-white font-bold tracking-wide hidden sm:block">AgentBook</span>
         </Link>
-
-        {/* Desktop links — only when NOT on authenticated app pages (handled by bottom tab) */}
-        {!isAuth && (
-          <div className="hidden md:flex items-center gap-8 text-sm">
-            <Link href="/provider" className="text-slate-400 hover:text-white transition-colors">Find Providers</Link>
-            <Link href="/provider-registration" className="text-slate-400 hover:text-white transition-colors">Become a Provider</Link>
+        
+        <div className="flex items-center gap-4 sm:gap-6 text-sm">
+          <Link href="/provider" className="text-slate-300 hover:text-white transition-colors hidden md:block">Find Providers</Link>
+          <Link href="/provider-registration" className="text-slate-300 hover:text-white transition-colors hidden md:block">Become a Provider</Link>
+          
+          <div className="flex items-center gap-2 ml-2 md:ml-4">
+            {!user ? (
+              <>
+                <Link href="/signup" className="px-3 sm:px-4 py-2 text-slate-300 hover:text-white transition-colors font-medium">
+                  Sign Up
+                </Link>
+                <Link href="/login" className="font-medium text-white/90 hover:text-white transition-colors bg-indigo-600/20 hover:bg-indigo-600/40 px-4 sm:px-5 py-2 rounded-full backdrop-blur-md border border-indigo-500/30">
+                  Log In
+                </Link>
+              </>
+            ) : (
+              <>
+                <button onClick={() => logout()} className="px-3 sm:px-4 py-2 text-slate-300 hover:text-red-400 transition-colors font-medium">
+                  Log Out
+                </button>
+                <Link href="/dashboard" className="font-medium text-white/90 hover:text-white transition-colors bg-indigo-600/20 hover:bg-indigo-600/40 px-4 sm:px-5 py-2 rounded-full backdrop-blur-md border border-indigo-500/30">
+                  Dashboard
+                </Link>
+              </>
+            )}
           </div>
-        )}
-
-        <div className="flex items-center gap-2">
-          <Link href="/login" className="px-4 py-2 text-sm text-slate-300 hover:text-white transition-colors">Login</Link>
-          <Link href="/signup" className="px-4 py-2 text-sm rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium transition-all">Sign Up</Link>
         </div>
       </div>
     </nav>

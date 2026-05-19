@@ -1,1 +1,56 @@
-node_modules
+# =========================
+# API Credentials & Secrets
+# =========================
+# NEVER push these to GitHub!
+backend/.env
+frontend/.env
+*.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+backend/credentials.json
+backend/credentials*.json
+credentials.json
+
+# =========================
+# Node.js & Next.js (Frontend)
+# =========================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+.next/
+out/
+build/
+dist/
+.vercel/
+
+# =========================
+# Python & FastAPI (Backend)
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+env/
+.venv/
+.env/
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.coverage
+htmlcov/
+*.sqlite3
+*.db
+
+# =========================
+# OS & IDE Settings
+# =========================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
